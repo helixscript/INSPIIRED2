@@ -35,6 +35,59 @@ parser$add_argument("--disableDominantUMIs",               action = "store_true"
 parser$add_argument("--UMIprocessingMinSortReads",         type = "integer",       default  = 10,                  help = 'Min. number of reads to attempt isolating dominant UMIs.')  
 parser$add_argument("--UMIprocessingMinPercentTotal",      type = "double",        default  = 20,                  help = 'Min. percentage (0-100) that an UMI needs to reach within a replicate to be considered dominant.')  
 
+# Resolve retained tags on final single-location fragments. The input reads still
+# carry the observed barcode (real_UMI) and pre-collapse multiplicity (nReads).
+# Only the UMI and UMIs fields of the fragment export are updated by reference.
+assignFragmentUMIs <- function(frags, readRows) {
+  group <- c("trial", "subject", "sample", "replicate", "refGenome", "mode", "UMI")
+  counts <- lengths(frags$UMIs)
+  candidates <- frags[rep(seq_len(nrow(frags)), counts),
+                      .(trial, subject, sample, replicate, refGenome, mode, fragID,
+                        posid, fragStart, fragEnd, fragmentReads = reads)]
+  candidates[, UMI := as.character(unlist(frags$UMIs, use.names = FALSE))]
+  candidates <- candidates[!is.na(UMI)]
+  shared <- duplicated(candidates, by = group) | duplicated(candidates, by = group, fromLast = TRUE)
+  audit <- candidates[shared]
+  audit[, `:=`(exactReads = numeric(.N), siteReads = numeric(.N), decision = character(.N))]
+  
+  if (nrow(audit)) {
+    # Assigned row labels from dominant-UMI consolidation are unsuitable for
+    # scoring. Count the original observed tag on each participating fragment.
+    observed <- readRows[fragID %chin% unique(audit$fragID) & !is.na(real_UMI),
+                         .(exactReads = sum(as.double(nReads))), by = .(fragID, UMI = real_UMI)]
+    audit[observed, on = .(fragID, UMI), exactReads := i.exactReads]
+    if (any(audit$exactReads <= 0)) stop("A retained UMI has no exact read support on its fragment.")
+    
+    siteGroup <- c(group, "posid")
+    audit[, siteReads := sum(exactReads), by = siteGroup]
+    audit[, bestSite := siteReads == max(siteReads), by = group]
+    audit[, siteTie := uniqueN(posid[bestSite]) > 1L, by = group]
+    audit[, bestEnd := exactReads == max(exactReads), by = siteGroup]
+    audit[, endTie := sum(bestEnd) > 1L, by = siteGroup]
+    audit[, decision := fcase(!bestSite, "other_site", siteTie, "site_tie",
+                              !bestEnd, "other_fragment", endTie, "fragment_tie",
+                              default = "assigned")]
+    audit[, c("bestSite", "siteTie", "bestEnd", "endTie") := NULL]
+    rejected <- audit[decision != "assigned", .(fragID, UMI)]
+    candidates <- candidates[!rejected, on = .(fragID, UMI)]
+  }
+  
+  # Each surviving tag has a single owner in its PCR. Empty tag lists contribute
+  # zero to buildSites while the genomic read and fragment evidence is preserved.
+  if (anyDuplicated(candidates, by = group)) stop("UMI assignment did not resolve a duplicate.")
+  owners <- candidates[, .(tags = list(sort(UMI))), by = fragID]
+  assigned <- rep(list(character()), nrow(frags))
+  assigned[match(owners$fragID, frags$fragID)] <- owners$tags
+  primary <- vapply(seq_len(nrow(frags)), function(i) {
+    tags <- assigned[[i]]
+    if (frags$UMI[i] %in% tags) frags$UMI[i] else tags[1L]
+  }, character(1))
+  set(frags, j = "UMIs", value = assigned)
+  set(frags, j = "UMI", value = primary)
+  setorderv(audit, c(group, "posid", "fragStart", "fragEnd"))
+  audit[]
+}
+
 runModule <- function(){
   doneFile <- file.path(args$outputDir, paste0(args$fileTag, '.done'))
   if(file.exists(doneFile) && unlink(doneFile) != 0) stop('Error - could not remove stale completion marker: ', doneFile)
@@ -47,6 +100,10 @@ runModule <- function(){
   # has been disabled since the previous run.
   if(file.exists(splitReportFile) && unlink(splitReportFile) != 0L)
     stop('Error - could not remove stale split report: ', splitReportFile)
+  
+  umiReportFile <- file.path(args$outputDir, paste0(args$fileTag, "_umiAssignments.rds"))
+  if (file.exists(umiReportFile) && unlink(umiReportFile) != 0L)
+    stop("Error - could not remove stale UMI assignment report: ", umiReportFile)
   
   startModule(connectDB = FALSE)
   # Optional database archiving uses its own short-lived connections.
@@ -79,6 +136,7 @@ runModule <- function(){
   frags$trial     <- as.character(frags$trial)
   frags$subject   <- as.character(frags$subject)
   frags$sample    <- as.character(frags$sample)
+  if (!"UMI" %in% names(frags)) frags[, UMI := NA_character_]
   frags$UMI       <- as.character(frags$UMI)
   frags$replicate <- as.integer(as.character(frags$replicate))
   frags$refGenome <- as.character(frags$refGenome)
@@ -613,20 +671,32 @@ runModule <- function(){
     frags_uniqPosIDs$anchorReadCluster <- NA
   }
   
+  frags_uniqPosIDs <- as.data.table(frags_uniqPosIDs)
+  observedTags <- toupper(trimws(frags_uniqPosIDs$real_UMI))
+  usable <- !is.na(observedTags) & grepl("^[ACGT]+$", observedTags) & !grepl("^A+$", observedTags)
+  assignUMIs <- any(usable)
+  # Preserve the legacy all-masked representation for buildSites. In mixed
+  # runs unavailable tags have no vote in dominance or ownership decisions.
+  observedTags[!usable] <- if (assignUMIs) NA_character_ else "AAAAAAAAAAAA"
+  frags_uniqPosIDs[, real_UMI := observedTags]
+  
   if(! args$disableDominantUMIs){
     updateLog('Identifying dominant UMIs in the data.')
     updateLog(paste0('Total UMIs in data set before isolating dominant UMIs: ',  ppNum(n_distinct(frags_uniqPosIDs$real_UMI))))
     
     frags_uniqPosIDs <- bind_rows(lapply(split(frags_uniqPosIDs, frags_uniqPosIDs$fragID), function(x){
-      if(n_distinct(x$real_UMI) == 1){
-        x$UMI <- x$real_UMI
+      observed <- x$real_UMI[!is.na(x$real_UMI)]
+      if (!length(observed)) {
+        x$UMI <- NA_character_
+      } else if (n_distinct(observed) == 1L) {
+        x$UMI <- observed[1L]
       } else {
-        o <- data.frame(sort(table(x$real_UMI), decreasing = TRUE))
-        o$p <- (o$Freq / nrow(x))*100
-        topUMI <- as.character(o[1,1])
+        o <- data.frame(sort(table(UMI = observed), decreasing = TRUE))
+        o$p <- (o$Freq / length(observed))*100
+        topUMI <- as.character(o$UMI[1L])
         o <- o[o$p >= args$UMIprocessingMinPercentTotal,]
         
-        if(n_distinct(x$readID) < args$UMIprocessingMinSortReads){
+        if(n_distinct(x$readID[!is.na(x$real_UMI)]) < args$UMIprocessingMinSortReads){
           x$UMI <- topUMI
         } else {
           if(nrow(o) <= 1){
@@ -639,7 +709,7 @@ runModule <- function(){
             n[1] <- n[1] + nRows - sum(n)
             o <- o[rep(seq_len(nrow(o)), n), ]
             
-            x$UMI <- o$Var1
+            x$UMI <- as.character(o$UMI)
           }
         }
       }
@@ -710,6 +780,15 @@ runModule <- function(){
     msg <- 'Error - No final fragments could be created.'
     updateLog(msg)
     stop(msg)
+  }
+  
+  if (assignUMIs) {
+    audit <- assignFragmentUMIs(frags, frags_uniqPosIDs)
+    saveRDS(provenanceAttach(audit, processingProvenance), umiReportFile)
+    updateLog(paste0("PCR-level UMI assignment: ", nrow(audit), " competing fragment/tag entries; ",
+                     sum(audit$decision == "assigned"), " winning entries."))
+  } else {
+    updateLog("Skipping PCR-level UMI assignment: no usable captured UMIs on single-location reads.")
   }
   
   frags$replicate <- as.integer(frags$replicate)
