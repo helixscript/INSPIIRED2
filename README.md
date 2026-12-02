@@ -2,6 +2,17 @@
 
 INSPIIRED2 identifies vector integration sites in reference genomes from paired-end Illumina short-read data. It is designed for linker-mediated libraries created using the original [INSPIIRED protocol](https://pubmed.ncbi.nlm.nih.gov/28344990). The structure of generated genomic fragments is shown below. The software labels reads originating from the LTR/ITR side of fragments **anchor reads** because they are anchored to sites of vector integration.  Reads originating from the linker side of fragments are labeled **adrift reads** because they their genomic align positions drift due random sonic sheering along the genome. 
 
+## Table of contents
+
+| Topic | Sections |
+| --- | --- |
+| Getting started | [System requirements](#system-requirements) · [Installation](#installation) · [Required inputs](#required-inputs) · [Quick start and validation](#quick-start-and-validation) · [Run with Docker](#starting-analyses-using-the-docker-image) |
+| Inputs and workflow | [Resource files](#resource-data-files) · [Sample data file](#sample-data-file) · [Standard workflow](#standard-workflow) · [Module inputs and outputs](#core-analysis-modules) |
+| Module reference | [demultiplex](#demultiplex-assign-read-pairs-to-sample-replicates) · [prepReads](#prepreads-trim-sequencing-reads-and-recognize-the-vector-sequences) · [alignReads](#alignreads-align-both-mates-to-reference-genomes) · [buildFragments](#buildfragments-reconstruct-candidate-genomic-fragments) |
+| Module reference (continued) | [buildStdFragments](#buildstdfragments-standardize-boundaries-and-filter-fragment-evidence) · [buildSites](#buildsites-assemble-integration-sites-and-calculate-abundance) · [nearestGenes](#nearestgenes-annotate-gene-exon-and-nearest-gene-context) · [annotateRepeats](#annotaterepeats-annotate-overlapping-repetitive-elements) |
+| Tutorials and worked examples | [HMM calibration](#working-with-hmms) · [CD-HIT-EST parameters](#working-with-cd-hit-est-parameter-strings) · [Position standardization](#working-with-position-standardization-in-buildstdfragments) · [Multi-hit clusters](#working-with-multi-hit-clusters-in-buildstdfragments) |
+| Additional reference | [Database and data lake](#database-and-data-lake) · [Clonal abundance](#estimating-clonal-abundances) · [General command behavior](#general-command-behavior) · [Shared options and outputs](#command-conventions-and-shared-behavior) · [Calling module scripts directly](#calling-module-scripts-directly) |
+
 <p align="center">
   <img src="figures/fragmentStructure.png" alt="INSPIIRED fragment and read structure" />
 </p>
@@ -735,8 +746,8 @@ Within each read-ID batch, the module evaluates combinations of mate alignments.
 | `--fileTag` | string | `buildFragments` | Output filename prefix. For example, run1 produces run1.rds, run1.log, run1.yml, and run1.done, plus any module-specific audit files. |
 | `--ramDiskPath` | path | `/dev/shm` | Parent directory for a unique temporary working directory. If this path is not writable, shared initialization uses the output directory. Selecting a path does not allocate RAM or change its capacity. |
 | `--dataRowChunkSize` | integer | `5000` | Number of distinct read IDs processed in one fragment-building batch. Each batch can contain many more alignment combinations when reads map to multiple locations. |
-| `--minFrgamentLength` | integer | `40` | Minimum accepted fragment length in bases, inclusive. Length is fragEnd − fragStart + 1. The spelling Frgament is required by the current interface. |
-| `--maxFrgamentLength` | integer | `100000` | Maximum accepted fragment length in bases, inclusive. The spelling Frgament is required by the current interface. |
+| `--minFragmentLength` | integer | `40` | Minimum accepted fragment length in bases, inclusive. Length is fragEnd − fragStart + 1. |
+| `--maxFragmentLength` | integer | `100000` | Maximum accepted fragment length in bases, inclusive. |
 | `--dbConfigFile` | path | `none` | Path to a MariaDB/MySQL-format credential configuration file. Database/Parquet export is enabled only when this and the configuration-group identifier are both different from none. |
 | `--dbConfigID` | string | `none` | Credential group name in the database configuration file, passed to RMariaDB as group. Both database configuration arguments are needed to enable export. |
 | `--overwriteDBrecords` | flag | `FALSE` | Permit replacement of an existing database row with the same trial, subject, sample, replicate, reference genome, and mode. Without this flag, an existing row stops the export. Previous Parquet files are retained after replacement. |
@@ -797,7 +808,7 @@ The main fragment analysis requires at least one uniquely mapped integration pos
 | `--anchorReadClusterLen` | integer | `30` | Number of bases from the beginning of each genomic anchor sequence used for CD-HIT-EST clustering. These sequences have already had their vector leaders removed. |
 | `--anchorReadClusterGrouping` | string | `sample` | Scope for clustering anchor sequences: sample, subject, or trial. Sample groups use trial/subject/sample; subject groups use trial/subject; trial groups use trial. Reference genome and detection mode remain separate in all cases. |
 | `--anchorReadClusterMinAbundDiff` | integer | `5` | Minimum difference in distinct fragment-coordinate pairs between the two highest-ranked support rows to select a position in a competing anchor cluster. The default requires an advantage of at least five fragments. |
-| `--anchorReadClusterMinReadMult` | integer | `10` | Alternative read-record dominance ratio used if the fragment-count rule fails. The top record count must be at least this multiple of the runner-up. Counts are input records, not summed nReads. |
+| `--anchorReadClusterMinReadMult` | integer | `5` | Alternative read-record dominance ratio used if the fragment-count rule fails. The top record count must be at least this multiple of the runner-up. Counts are input records, not summed nReads. |
 | `--minReadsPerFrag` | integer | `1` | Minimum total read support for a final standardized fragment, inclusive. Unlike the dominance tests, this threshold uses the sum of nReads across retained records for the fragment. |
 | `--intSite_sp_window` | integer | `8` | Maximum distance, in bases on either side of an observed integration coordinate, searched for candidate local maxima. Candidates at the boundary are included. Also sets the numerator of the Gaussian width calculation. |
 | `--intSite_sp_local_radius` | integer | `4` | Radius, in bases, for deciding whether an integration coordinate is a local maximum of aggregated read support. A coordinate qualifies when its count is at least every count within this inclusive radius; tied maxima qualify. |
