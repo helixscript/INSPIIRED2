@@ -13,7 +13,7 @@ parser$add_argument("--disableOrientationCorrection", action = "store_true",  de
 parser$add_argument("--dualDetectWidth",              type = "integer",       default = 6,             help = "Radius for searching for dual-detections.")
 parser$add_argument("--integraseCorrectionDist",      type = "integer",       default = 2,             help = "Integrase correction value (NT) to account for gDNA duplication caused by integration.")
 parser$add_argument("--sumSonicBreaksWithin",         type = "character",     default = "replicates",  help = "Sum sonic breaks within either 'replicates' (default) or within sample 'samples'.") 
-parser$add_argument("--leadSeqClusteringParms",       type = "character",     default = "-c 0.90 -n 5 -G 0 -aS 0.95 -gap -2 -gap-ext -1 -d 0 -M 0", help = "CLustering parameters used to determine representative leaders sequence.")
+parser$add_argument("--leaderSeqClusteringParms",       type = "character",     default = "-c 0.90 -n 5 -G 0 -aS 0.95 -gap -2 -gap-ext -1 -d 0 -M 0", help = "CLustering parameters used to determine representative leaders sequence.")
 parser$add_argument("--dbConfigFile",                 type = "character",     default = 'none',        help = "Path to db credential file.")
 parser$add_argument("--dbConfigID",                   type = "character",     default = 'none',        help = "DB credential block identifier in db credential file.")
 
@@ -375,7 +375,7 @@ runModule <- function(){
       ts <- tmpString()
       write(paste0('>', paste0('s', 1:length(seqs)), '\n', seqs), file = file.path(args$ramDisk, paste0(ts, '.fasta')))
       out_prefix <- file.path(args$ramDisk, paste0(ts, "_cdhit"))
-      cmd <- paste0("cd-hit-est ", args$leadSeqClusteringParms, " -T 1 -i ", file.path(args$ramDisk, paste0(ts, '.fasta')), " -o ", out_prefix)
+      cmd <- paste0("cd-hit-est ", args$leaderSeqClusteringParms, " -T 1 -i ", file.path(args$ramDisk, paste0(ts, '.fasta')), " -o ", out_prefix)
       status <- system(cmd, ignore.stdout = TRUE, ignore.stderr = TRUE)
       requireCommandSuccess(status, "cd-hit-est")
       clstr_path <- paste0(out_prefix, ".clstr")
