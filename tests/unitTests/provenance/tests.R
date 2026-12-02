@@ -318,7 +318,7 @@ main <- function(){
       fileTag = "buildSites", dbConfigFile = "none", dbConfigID = "none",
       disableDualDetect = disabled, disableOrientationCorrection = disabled,
       dualDetectWidth = 6L, integraseCorrectionDist = 2L, sumSonicBreaksWithin = "replicates",
-      leadSeqClusteringParms = "unused", threads = 1L, ramDiskPath = outdir)
+      leaderSeqClusteringParms = "unused", threads = 1L, ramDiskPath = outdir)
     run$startModule <- function(...){
       run$args$version <- "INSPIIRED2 test"; run$args$command <- "test fixture"
       run$args$startTime <- Sys.time()

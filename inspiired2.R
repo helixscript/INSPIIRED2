@@ -196,7 +196,7 @@ bst_parser$add_argument("--disableOrientationCorrection", action = "store_true",
 bst_parser$add_argument("--dualDetectWidth",              type = "integer",       default = 6,             help = "Radius for searching for dual-detections.")
 bst_parser$add_argument("--integraseCorrectionDist",      type = "integer",       default = 2,             help = "Integrase correction value (NT) to account for gDNA duplication caused by integration.")
 bst_parser$add_argument("--sumSonicBreaksWithin",         type = "character",     default = "replicates",  help = "Sum sonic breaks within either 'replicates' (default) or within sample 'samples'.") 
-bst_parser$add_argument("--leadSeqClusteringParms",       type = "character",     default = "-c 0.90 -n 5 -G 0 -aS 0.95 -gap -2 -gap-ext -1 -d 0 -M 0", help = "CLustering parameters used to determine representative leaders sequence.")
+bst_parser$add_argument("--leaderSeqClusteringParms",     type = "character",     default = "-c 0.90 -n 5 -G 0 -aS 0.95 -gap -2 -gap-ext -1 -d 0 -M 0", help = "CLustering parameters used to determine representative leaders sequence.")
 bst_parser$add_argument("--dbConfigFile",                 type = "character",     default = 'none',           help = "Path to db credential file.")
 bst_parser$add_argument("--dbConfigID",                   type = "character",     default = 'none',           help = "DB credential block identifier in db credential file.")
 

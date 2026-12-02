@@ -25,3 +25,4 @@
 1.0.14 Corrected spelling of --minFragmentLength and --maxFragmentLength flags.
 1.0.15 Synced defaults between module defaults and inspiired2 launcher. Removed unused parsed elements. 
 1.0.16 Added TOC to README.md
+1.0.17 Fixed misspelled flag --leadSeqClusteringParms -> leaderSeqClusteringParms
