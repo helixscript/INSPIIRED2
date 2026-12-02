@@ -23,3 +23,4 @@
 1.0.12 Patched buildStdFragments to map UMIs 1:1 to fragments.
 1.0.13 Changed defaukt value of --anchorReadClusterMinReadMult to 5 from 10.
 1.0.14 Corrected spelling of --minFragmentLength and --maxFragmentLength flags.
+1.0.15 Synced defaults between module defaults and inspiired2 launcher. Removed unused parsed elements. 

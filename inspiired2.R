@@ -67,7 +67,6 @@ bsdm_parser$add_argument("--threads",          type = "integer",   default  = 50
 bsdm_parser$add_argument("--fileTag",          type = "character", default  = "testHMMs", help = "String appended to output files in the output directory.")
 bsdm_parser$add_argument("--ramDiskPath",      type = "character", default  = "/dev/shm", help = "Path to system ramdisk file system. Will default to output directory if ramdisk file system is not supported.")
 bsdm_parser$add_argument("--mapWidth",         type = "integer",   default  = 100,        help = "Width of map in NT.")
-bsdm_parser$add_argument("--startPosBinWidth", type = "integer",   default  = 3,          help = "Bin size of alignment start positions before overflow bin.")
 bsdm_parser$add_argument("--nBinRows",         type = "integer",   default  = 5000,       help = "Number of heat map rows.")
 bsdm_parser$add_argument("--outputImgHeight",  type = "double",    default  = 5,          help = "Height, in inches, of outpout image.")
 
