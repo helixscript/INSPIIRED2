@@ -9,8 +9,8 @@ parser$add_argument("--threads",                 type = "integer",       default
 parser$add_argument("--fileTag",                 type = "character",     default = "buildFragments", help = "String appended to output files in the outpt directory.")
 parser$add_argument("--ramDiskPath",             type = "character",     default = "/dev/shm",       help = "Path to system ramdisk file system. Will default to output directory if ramdisk file system is not supported.")
 parser$add_argument("--dataRowChunkSize",        type = "integer",       default = 5000L,            help = "Numbers of data rows to process per alignment worker.")
-parser$add_argument("--minFrgamentLength",       type = "integer",       default = 40,               help = "Min. Fragment length.")
-parser$add_argument("--maxFrgamentLength",       type = "integer",       default = 100000L,          help = "Max. Fragment length.")
+parser$add_argument("--minFragmentLength",       type = "integer",       default = 40,               help = "Min. Fragment length.")
+parser$add_argument("--maxFragmentLength",       type = "integer",       default = 100000L,          help = "Max. Fragment length.")
 parser$add_argument("--dbConfigFile",            type = "character",     default = 'none',           help = "Path to db credential file.")
 parser$add_argument("--dbConfigID",              type = "character",     default = 'none',           help = "DB credential block identifier in db credential file.")
 parser$add_argument("--overwriteDBrecords",      action = "store_true",  default  = FALSE,           help = "Allow existing database records to be overwritten.") 
@@ -84,7 +84,7 @@ runModule <- function(){
     
     r[, c('tName', 'tStart', 'tEnd', 'adrift_tName', 'adrift_strand', 'adrift_tStart', 'adrift_tEnd', 'strand') := NULL]
     
-    r[fragWidth >= args$minFrgamentLength & fragWidth <= args$maxFrgamentLength]
+    r[fragWidth >= args$minFragmentLength & fragWidth <= args$maxFragmentLength]
   }))
   
   updateLog('All readID alignment data chunks processed.')
